@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Runner Analysis 上传测试</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 1.5rem;
+      background: #101828;
+      color: #f2f4f7;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #1d2939;
+      border-radius: 16px;
+      box-shadow: 0 30px 60px rgba(15, 23, 42, 0.4);
+      padding: 1.8rem;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.4rem;
+      text-align: center;
+      color: #f5faff;
+    }
+    label {
+      display: block;
+      margin-bottom: 0.4rem;
+      font-size: 0.9rem;
+      color: #d0d5dd;
+    }
+    input,
+    button {
+      width: 100%;
+      font-size: 0.95rem;
+      border-radius: 10px;
+      border: 1px solid #344054;
+      padding: 0.65rem 0.75rem;
+      background: #0f172a;
+      color: #f5faff;
+      box-sizing: border-box;
+    }
+    input::file-selector-button {
+      border: none;
+      border-radius: 8px;
+      padding: 0.45rem 0.9rem;
+      margin-right: 0.8rem;
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+    }
+    .field {
+      margin-bottom: 1rem;
+    }
+    button {
+      background: linear-gradient(120deg, #2563eb, #7c3aed);
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 25px rgba(79, 70, 229, 0.35);
+    }
+    #status {
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      min-height: 1.2rem;
+    }
+    #status.success {
+      color: #4ade80;
+    }
+    #status.error {
+      color: #f87171;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Runner Analysis 上传测试</h1>
+
+    <div class="field">
+      <label for="backend">后端地址</label>
+      <input
+        id="backend"
+        type="url"
+        placeholder="https://xxxx.ngrok-free.app"
+        value="https://YOUR_BACKEND_URL"
+        required
+      />
+    </div>
+
+    <div class="field">
+      <label for="video">选择 MP4 视频</label>
+      <input id="video" type="file" accept="video/mp4,video/*" required />
+    </div>
+
+    <div class="field">
+      <label for="confidence">置信度 (可选)</label>
+      <input id="confidence" type="number" step="0.05" min="0" max="1" placeholder="默认 0.5" />
+    </div>
+
+    <div class="field">
+      <label for="fps">采样帧率 (可选)</label>
+      <input id="fps" type="number" min="1" placeholder="默认原视频帧率" />
+    </div>
+
+    <button id="submitBtn">上传并分析</button>
+    <div id="status"></div>
+  </div>
+
+  <script>
+    const backendInput = document.getElementById("backend");
+    const videoInput = document.getElementById("video");
+    const confidenceInput = document.getElementById("confidence");
+    const fpsInput = document.getElementById("fps");
+    const statusBox = document.getElementById("status");
+    const submitBtn = document.getElementById("submitBtn");
+
+    function setStatus(message, type = "") {
+      statusBox.textContent = message;
+      statusBox.className = type;
+    }
+
+    submitBtn.addEventListener("click", async () => {
+      const backend = backendInput.value.trim().replace(/\/+$/, "");
+      if (!backend) {
+        setStatus("请填写后端地址", "error");
+        return;
+      }
+      if (!videoInput.files.length) {
+        setStatus("请先选择视频文件", "error");
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append("video", videoInput.files[0]);
+      if (confidenceInput.value) formData.append("confidence", confidenceInput.value);
+      if (fpsInput.value) formData.append("fps", fpsInput.value);
+
+      const endpoint = `${backend}/analyze`;
+      setStatus("上传中，请稍候……");
+      submitBtn.disabled = true;
+
+      try {
+        const response = await fetch(endpoint, { method: "POST", body: formData });
+        if (!response.ok) throw new Error(`服务器返回 ${response.status}`);
+
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "analysis_result.zip";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+
+        setStatus("分析完成！已开始下载结果。", "success");
+      } catch (err) {
+        setStatus(`上传或分析失败：${err.message}`, "error");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
